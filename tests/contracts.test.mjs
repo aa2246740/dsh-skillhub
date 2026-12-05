@@ -162,6 +162,7 @@ test('UI entrypoints enforce Global-in-Settings and Chat/Project-in-Composer own
   const css = read('src/client/SkillHubPanel.module.css')
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/)
   assert.match(css, /@container\s*\(max-width:\s*460px\)[\s\S]*\.triggerLabel[\s\S]*display:\s*none/)
+  assert.match(css, /\.field\s*\{[^}]*box-sizing:\s*border-box\s*;/, '.field must use border-box so 0.2.2-rc.5 Input wrapper does not overflow horizontally')
 })
 
 test('locales zh and en share identical keys/placeholders and never call Off Delete or Uninstall', () => {
