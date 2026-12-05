@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { lstatSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { Readable } from 'node:stream'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { checkPackage } from '../scripts/check-package.mjs'
 import { SkillHub } from '../lib/types/hub.js'
+import { handleSkillHubHttp } from '../lib/types/http.js'
 import { McpHub } from '../lib/types/mcp.js'
 import { en, zh } from '../src/client/locales.ts'
 
@@ -184,3 +186,59 @@ test('package identity check passes for committed artifacts', async () => {
   const name = await checkPackage(root)
   assert.equal(name, '@aa2246740/dsh-skillhub')
 })
+
+test('corrupted Skill and MCP visibility docs fail closed without mutating file bytes or propagation clock', t => {
+  const dir = tempDir(t, 'skillhub-corrupt-bytes-')
+  const storeDir = join(dir, 'store')
+  mkdirSync(storeDir, { recursive: true })
+  const raw = '{corrupted json'
+  const skillDoc = join(storeDir, 'global.json')
+  const mcpDoc = join(storeDir, 'mcp-global.json')
+  const clock = join(storeDir, 'propagation-clock.json')
+  writeFileSync(skillDoc, raw)
+  writeFileSync(mcpDoc, raw)
+
+  const hub = new SkillHub({ agentHome: join(dir, 'agent'), dshHome: join(dir, 'dsh'), storeDir })
+  assert.throws(() => hub.toggle({ layer: 'global', target: { kind: 'all', on: false } }), /visibility document/i)
+  assert.equal(readFileSync(skillDoc, 'utf8'), raw, 'corrupted global.json must remain byte-for-byte untouched')
+  assert.equal(existsSync(clock), false, 'failed SkillHub write must not create or advance propagation clock')
+
+  const mcp = new McpHub({ storeDir })
+  assert.throws(() => mcp.toggle({ layer: 'global', server: 'demo', on: false }), /visibility document/i)
+  assert.equal(readFileSync(mcpDoc, 'utf8'), raw, 'corrupted mcp-global.json must remain byte-for-byte untouched')
+  assert.equal(existsSync(clock), false, 'failed McpHub write must not create or advance propagation clock')
+})
+
+test('HTTP handler always terminates with an explicit response and returns 503 when MCP or Host auth is unavailable', async t => {
+  const dir = tempDir(t, 'skillhub-http-contract-')
+  const hub = new SkillHub({ agentHome: join(dir, 'agent'), dshHome: join(dir, 'dsh'), storeDir: join(dir, 'store') })
+  const makeReq = (method, url, body) => {
+    const stream = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))])
+    stream.method = method
+    stream.url = url
+    stream.headers = { host: '127.0.0.1' }
+    return stream
+  }
+  const invoke = async (handler, method, url, body) => {
+    let ends = 0
+    let status = 0
+    let payload = ''
+    await handler(makeReq(method, url, body), {
+      writeHead(code) { status = code },
+      end(chunk) { ends += 1; payload = String(chunk) },
+    })
+    assert.equal(ends, 1, `${method} ${url} must call res.end() exactly once`)
+    return { status, body: JSON.parse(payload) }
+  }
+
+  const noAuth = handleSkillHubHttp(hub, () => {})
+  assert.equal((await invoke(noAuth, 'GET', '/skillhub/catalog')).status, 503)
+
+  const noMcp = handleSkillHubHttp(hub, () => {}, () => undefined)
+  assert.equal((await invoke(noMcp, 'GET', '/skillhub/mcp/catalog')).status, 503)
+  assert.equal((await invoke(noMcp, 'POST', '/skillhub/mcp/toggle', { layer: 'global', server: 'demo', on: false })).status, 503)
+  assert.equal((await invoke(noMcp, 'POST', '/skillhub/mcp/inherit', { layer: 'global', server: 'demo' })).status, 503)
+  assert.equal((await invoke(noMcp, 'PUT', '/skillhub/catalog')).status, 405)
+  assert.equal((await invoke(noMcp, 'POST', '/skillhub/unknown', {})).status, 404)
+})
+
