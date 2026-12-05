@@ -146,7 +146,7 @@ export function handleSkillHubHttp(
       }
       const body = await readJson(req)
       if (path === '/mcp/toggle' || path === '/mcp/inherit') {
-        if (!mcp) throw new Error('MCP visibility unavailable')
+        if (!mcp) { send(res, 503, { error: 'MCP visibility unavailable' }); return }
         const layer = body['layer']
         if (layer !== 'global' && layer !== 'project' && layer !== 'session') throw new Error('invalid MCP layer')
         if (typeof body['server'] !== 'string') throw new Error('server required')

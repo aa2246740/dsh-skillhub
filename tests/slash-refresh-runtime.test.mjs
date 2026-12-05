@@ -7,15 +7,21 @@ import test, { after } from 'node:test'
 import { createSlashRefresh, SKILL_CLIENT } from '../src/client/slash-refresh.ts'
 
 const root = process.env.DSHX_HARNESS
-if (!root) throw new Error('Set DSHX_HARNESS to test the real desktop Loader and autocomplete')
+const skipHarness = !root
 const harnessFile = path => pathToFileURL(join(root, path)).href
-const { register } = await import(harnessFile('node_modules/tsx/dist/esm/api/index.mjs'))
-const unregister = register({ tsconfig: false })
-after(async () => { await unregister() })
-const { Context } = await import(harnessFile('vendor/cordis/lib/index.js'))
-const { default: Loader } = await import(harnessFile('vendor/loader/lib/index.js'))
-const { InputTriggerService } = await import(harnessFile('packages/client/ui-input-trigger/src/client/service.ts'))
-const bundle = await readFile(join(root, 'packages/client/ui-skill/lib/client.js'), 'utf8')
+let Context
+let Loader
+let InputTriggerService
+let bundle
+if (!skipHarness) {
+  const { register } = await import(harnessFile('node_modules/tsx/dist/esm/api/index.mjs'))
+  const unregister = register({ tsconfig: false })
+  after(async () => { await unregister() })
+  ;({ Context } = await import(harnessFile('vendor/cordis/lib/index.js')))
+  ;({ default: Loader } = await import(harnessFile('vendor/loader/lib/index.js')))
+  ;({ InputTriggerService } = await import(harnessFile('packages/client/ui-input-trigger/src/client/service.ts')))
+  bundle = await readFile(join(root, 'packages/client/ui-skill/lib/client.js'), 'utf8')
+}
 
 function loadClient(code, surface = {}) {
   let plugin
@@ -79,7 +85,7 @@ async function bench(t) {
   return { ctx, plugins, catalogs, calls, controllers, refresher, settle, names, open, unrelatedMounts: () => unrelatedMounts }
 }
 
-test('desktop autocomplete reproduces stale cache, then updates the same session on enable and disable', async t => {
+test('desktop autocomplete reproduces stale cache, then updates the same session on enable and disable', { skip: skipHarness }, async t => {
   const b = await bench(t)
   assert.deepEqual(await b.open('s1'), [])
   b.catalogs.set('s1', [{ name: 'demo-skill', description: 'Fixture', modelInvocable: true }])
@@ -98,7 +104,7 @@ test('desktop autocomplete reproduces stale cache, then updates the same session
   assert.ok([...b.ctx.loader.entries()].every(entry => entry.fiber.state === 2))
 })
 
-test('refresh is scoped by the official session RPC and coalesces repeated notifications', async t => {
+test('refresh is scoped by the official session RPC and coalesces repeated notifications', { skip: skipHarness }, async t => {
   const b = await bench(t)
   await b.open('s1'); await b.open('s2')
   b.catalogs.set('s1', [{ name: 'first-only', description: '', modelInvocable: true }])
@@ -122,7 +128,7 @@ test('missing or disabled official plugin fails explicitly and never changes its
   await assert.rejects(refresher.refresh(), /disposed/)
 })
 
-test('built SkillHub client wires the refresh event through its declared Loader dependency and cleans up on HMR', async t => {
+test('built SkillHub client wires the refresh event through its declared Loader dependency and cleans up on HMR', { skip: skipHarness }, async t => {
   const b = await bench(t)
   await b.open('s1')
   const surface = new EventTarget()

@@ -53,6 +53,7 @@ test('peer range accepts Harness 0.2.2-rc.5 and rejects alphas, 0.2.1, and 0.2.0
     assert.equal(range, '>=0.2.2-rc.1 <0.2.3-0', name)
     assert.equal(pkg.devDependencies[name], '>=0.2.2-rc.1 <0.2.3-0', name)
     assert.equal(satisfies('0.2.2-rc.3', range), true, name)
+    assert.equal(satisfies('0.2.2-rc.5', range), true, name)
     assert.equal(satisfies('0.2.2', range), true, name)
     assert.equal(satisfies('0.2.1', range), false, name)
     assert.equal(satisfies('0.2.1-rc.5', range), false, name)

@@ -155,7 +155,7 @@ A: 关闭技能会立刻阻止后续向模型提供该技能的定义，但如�
 
 ## 开发与发布检查
 
-源码构建使用 DSHX 的外部插件构建器，`DSHX_HARNESS` 指向安装了 DSHX 的官方 `dsh-v0.2.2-rc.5` checkout。构建仅读取目标平台信息，输出保存在本插件目录。
+源码构建已内置独立构建脚本（`tools/client-build.js`），本地构建与常规测试无需 `DSHX_HARNESS`；仅运行可选的真实宿主集成测试时需要 `DSHX_HARNESS` 指向官方 `dsh-v0.2.2-rc.5` checkout。
 
 ```bash
 pnpm install --frozen-lockfile --ignore-workspace --config.auto-install-peers=false

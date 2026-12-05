@@ -243,6 +243,7 @@
 }
 
 .field {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
 }

@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const skipHarness = !process.env.DSHX_HARNESS
 
-test('official RC2 graph discovers the canonical package and serves the matching client', () => {
+test('official RC2 graph discovers the canonical package and serves the matching client', { skip: skipHarness }, () => {
   const stdout = execFileSync(process.execPath, [
     '--expose-internals', resolve(root, 'tests/helpers/package-loader-probe.mjs'),
     process.env.DSH_SKILLHUB_PACKAGE_DIR ?? root,
