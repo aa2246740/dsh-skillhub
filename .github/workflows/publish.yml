@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
-      HARNESS_REF: dsh-v0.2.1-rc.5
+      HARNESS_REF: dsh-v0.2.2-rc.5
       npm_config_auto_install_peers: 'false'
       PNPM_CONFIG_AUTO_INSTALL_PEERS: 'false'
     steps:
@@ -63,9 +63,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile --config.auto-install-peers=false --config.strict-dep-builds=false
       - run: pnpm run build
-      # Some tests need a full local Harness install (peer runtime); non-blocking in CI.
-      - run: pnpm test
-        continue-on-error: true
+      # Standalone unit, contract, and identity tests must pass before publishing.
+      - run: DSHX_HARNESS="" pnpm test
 
       - name: Publish
         run: |
